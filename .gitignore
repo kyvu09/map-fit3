@@ -1,0 +1,34 @@
+# Chứng chỉ ký & bí mật (TUYỆT ĐỐI KHÔNG PUSH)
+/signing/
+signing/
+*.p12
+*.jks
+*.keystore
+*.csr
+*.cer
+*.p7b
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+*.local.env
+
+# Thành phẩm đã build
+*.hap
+*.bin
+*.apk
+*.apk.idsig
+
+# Cache DevEco Studio / Hvigor / IDE
+/node_modules
+/oh_modules
+/local.properties
+local.properties
+/.idea
+/.hvigor
+/.cxx
+**/build
+**/.preview
+**/.test
+*.iml

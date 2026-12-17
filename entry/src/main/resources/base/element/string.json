@@ -1,0 +1,16 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Fit 3 Navigation Map"
+    },
+    {
+      "name": "MainAbility_desc",
+      "value": "Turn-by-turn navigation map for Huawei Watch Fit 3"
+    },
+    {
+      "name": "MainAbility_label",
+      "value": "Fit3 Map"
+    }
+  ]
+}

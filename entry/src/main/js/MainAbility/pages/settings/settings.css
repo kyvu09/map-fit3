@@ -1,0 +1,133 @@
+.root {
+  width: 408px;
+  height: 480px;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  background-color: #000000;
+}
+
+.main-list {
+  width: 408px;
+  height: 480px;
+  flex-direction: column;
+  align-items: center;
+}
+
+.safe-top {
+  width: 408px;
+  height: 18px;
+}
+
+.safe-bottom {
+  width: 408px;
+  height: 54px;
+}
+
+.header-item {
+  width: 408px;
+  height: 76px;
+  justify-content: center;
+  align-items: center;
+}
+
+.back-btn {
+  width: 364px;
+  height: 60px;
+  border-radius: 30px;
+  border-width: 2px;
+  border-color: #3B82F6;
+  background-color: #14243D;
+  justify-content: center;
+  align-items: center;
+}
+
+.back-txt {
+  width: 332px;
+  height: 32px;
+  font-size: 22px;
+  text-align: center;
+  color: #F2F6FA;
+}
+
+.card-item {
+  width: 408px;
+  height: 102px;
+  justify-content: center;
+  align-items: center;
+}
+
+.card {
+  width: 376px;
+  height: 88px;
+  padding-left: 18px;
+  padding-right: 18px;
+  border-radius: 22px;
+  border-width: 2px;
+  border-color: #243040;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: #111720;
+}
+
+.label {
+  width: 340px;
+  height: 28px;
+  font-size: 18px;
+  text-align: center;
+  color: #8B97A8;
+}
+
+.value {
+  width: 340px;
+  height: 32px;
+  font-size: 22px;
+  text-align: center;
+  color: #F2F6FA;
+}
+
+.value-accent {
+  width: 340px;
+  height: 32px;
+  font-size: 22px;
+  text-align: center;
+  color: #58A6FF;
+}
+
+.info-item {
+  width: 408px;
+  height: 126px;
+  justify-content: center;
+  align-items: center;
+}
+
+.info-card {
+  width: 376px;
+  height: 112px;
+  padding-left: 16px;
+  padding-right: 16px;
+  border-radius: 20px;
+  border-width: 2px;
+  border-color: #1E2836;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  background-color: #0D1219;
+}
+
+.info-title {
+  width: 344px;
+  height: 28px;
+  font-size: 18px;
+  text-align: center;
+  color: #F5C242;
+}
+
+.info-sub {
+  width: 344px;
+  height: 26px;
+  font-size: 16px;
+  text-align: center;
+  color: #9BA7B8;
+}

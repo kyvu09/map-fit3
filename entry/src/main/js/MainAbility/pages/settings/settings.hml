@@ -1,0 +1,77 @@
+<div class="root">
+  <list class="main-list">
+    <list-item class="safe-top"><div class="safe-top"></div></list-item>
+
+    <list-item class="header-item">
+      <div class="back-btn" onclick="onBackToMap">
+        <text class="back-txt">← Quay lại bản đồ</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onToggleMode">
+        <text class="label">Nguồn dẫn đường</text>
+        <text class="value-accent">{{ modeLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onCycleRoute">
+        <text class="label">Tuyến mô phỏng (Demo)</text>
+        <text class="value">{{ routeLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onToggleHeading">
+        <text class="label">Chế độ xoay bản đồ</text>
+        <text class="value">{{ headingLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onCycleZoom">
+        <text class="label">Tỉ lệ thu phóng</text>
+        <text class="value">{{ zoomLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onToggleKeepScreen">
+        <text class="label">Giữ sáng màn hình</text>
+        <text class="value">{{ keepScreenLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onToggleVibrate">
+        <text class="label">Rung cảnh báo quá tốc</text>
+        <text class="value">{{ vibrateLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onCyclePoll">
+        <text class="label">Chu kỳ tải Live API</text>
+        <text class="value">{{ pollLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="card-item">
+      <div class="card" onclick="onToggleDebug">
+        <text class="label">Thanh chẩn đoán (Debug)</text>
+        <text class="value">{{ debugLabel }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="info-item">
+      <div class="info-card">
+        <text class="info-title">HTTPS Live Endpoint</text>
+        <text class="info-sub">{{ apiUrlShort }}</text>
+        <text class="info-sub">Room: {{ roomIdText }}</text>
+      </div>
+    </list-item>
+
+    <list-item class="safe-bottom"><div class="safe-bottom"></div></list-item>
+  </list>
+</div>
