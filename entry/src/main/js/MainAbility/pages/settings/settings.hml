@@ -23,13 +23,6 @@
     </list-item>
 
     <list-item class="card-item">
-      <div class="card" onclick="onToggleHeading">
-        <text class="label">Chế độ xoay bản đồ</text>
-        <text class="value">{{ headingLabel }}</text>
-      </div>
-    </list-item>
-
-    <list-item class="card-item">
       <div class="card" onclick="onCycleZoom">
         <text class="label">Tỉ lệ thu phóng</text>
         <text class="value">{{ zoomLabel }}</text>
@@ -64,9 +57,16 @@
       </div>
     </list-item>
 
+    <list-item class="card-item">
+      <div class="card" onclick="onOpenProbe">
+        <text class="label">Kiểm thử phần cứng (Phase 0)</text>
+        <text class="value-accent">Test Live RLE / PNG →</text>
+      </div>
+    </list-item>
+
     <list-item class="info-item">
       <div class="info-card">
-        <text class="info-title">HTTPS Live Endpoint</text>
+        <text class="info-title">HTTPS Live Relay</text>
         <text class="info-sub">{{ apiUrlShort }}</text>
         <text class="info-sub">Room: {{ roomIdText }}</text>
       </div>

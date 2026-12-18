@@ -3,8 +3,8 @@
     "bundleName": "com.kyvu.map",
     "vendor": "kyvu",
     "version": {
-      "code": 1000001,
-      "name": "1.0.1"
+      "code": 1000003,
+      "name": "1.0.3"
     }
   },
   "deviceConfig": {},
@@ -44,7 +44,8 @@
       {
         "pages": [
           "pages/index/index",
-          "pages/settings/settings"
+          "pages/settings/settings",
+          "pages/probe/probe"
         ],
         "name": ".MainAbility"
       }

@@ -1,0 +1,63 @@
+<stack class="root">
+  <!-- Full-screen preview of the fetched live image (RLE .png.bin or direct .png) -->
+  <image class="probe-img" src="{{ probeImgSrc }}" if="{{ hasProbeImg }}" onclick="onToggleOverlay"></image>
+
+  <!-- Floating toggle chip when overlay is hidden so user can inspect full map image -->
+  <div class="mini-toggle" if="{{ hideOverlay }}" onclick="onToggleOverlay">
+    <text class="mini-txt">Hiện bảng test</text>
+  </div>
+
+  <!-- Main Phase 0 Probe Menu -->
+  <div class="overlay" if="{{ showOverlay }}">
+    <list class="probe-list">
+      <list-item class="safe-top"><div class="safe-top"></div></list-item>
+
+      <list-item class="hdr-item">
+        <div class="back-btn" onclick="onBack">
+          <text class="back-txt">← Quay lại cài đặt</text>
+        </div>
+      </list-item>
+
+      <list-item class="status-item">
+        <div class="status-box">
+          <text class="status-title">Phase 0 Hardware Probe</text>
+          <text class="status-line">{{ line1 }}</text>
+          <text class="status-line">{{ line2 }}</text>
+          <text class="status-line-accent">{{ line3 }}</text>
+        </div>
+      </list-item>
+
+      <list-item class="btn-item">
+        <div class="btn" onclick="onTestHealth">
+          <text class="btn-txt">1. Test HTTPS (/health)</text>
+        </div>
+      </list-item>
+
+      <list-item class="btn-item">
+        <div class="btn-primary" onclick="onTestRle">
+          <text class="btn-txt">2. Test RLE → .png.bin</text>
+        </div>
+      </list-item>
+
+      <list-item class="btn-item">
+        <div class="btn" onclick="onTestPng">
+          <text class="btn-txt">3. Test PNG trực tiếp</text>
+        </div>
+      </list-item>
+
+      <list-item class="btn-item">
+        <div class="btn" onclick="onTestSize">
+          <text class="btn-txt">4. Đo trần KB (4→6→8)</text>
+        </div>
+      </list-item>
+
+      <list-item class="btn-item" if="{{ hasProbeImg }}">
+        <div class="btn-gold" onclick="onToggleOverlay">
+          <text class="btn-txt-dark">Xem full ảnh vừa tải</text>
+        </div>
+      </list-item>
+
+      <list-item class="safe-bottom"><div class="safe-bottom"></div></list-item>
+    </list>
+  </div>
+</stack>

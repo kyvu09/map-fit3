@@ -1,14 +1,14 @@
 .root {
   width: 408px;
   height: 480px;
-  background-color: #1E2023;
+  background-color: #202224;
 }
 
-.map-canvas {
+.map-img {
   left: 0px;
-  top: 0px;
+  top: -56px;
   width: 408px;
-  height: 480px;
+  height: 536px;
 }
 
 .loc-halo {
@@ -17,7 +17,7 @@
   width: 48px;
   height: 48px;
   border-radius: 24px;
-  background-color: #284A73;
+  background-color: #2A4B75;
   justify-content: center;
   align-items: center;
 }
@@ -170,18 +170,23 @@
   align-items: center;
 }
 
-.turn-top-spacer {
-  width: 360px;
-  height: 52px;
-  padding-left: 146px;
+.turn-top-row {
+  width: 340px;
+  height: 54px;
   flex-direction: row;
-  justify-content: flex-start;
+  justify-content: center;
   align-items: center;
 }
 
-.turn-dist-text {
-  width: 204px;
+.arrow-icon {
+  width: 48px;
   height: 48px;
+}
+
+.turn-dist-text {
+  width: 176px;
+  height: 48px;
+  margin-left: 12px;
   font-size: 40px;
   text-align: left;
   color: #F5C242;
@@ -196,99 +201,11 @@
   color: #F2F6FA;
 }
 
-/* Pure native turn-right arrow inside left of turn-card (x=104..150, y=326..372) */
-.arr-r-stem {
-  left: 110px;
-  top: 336px;
-  width: 7px;
-  height: 34px;
-  border-radius: 3px;
-  background-color: #FFFFFF;
-}
-
-.arr-r-arm {
-  left: 110px;
-  top: 336px;
-  width: 24px;
-  height: 7px;
-  border-radius: 3px;
-  background-color: #FFFFFF;
-}
-
-.arr-r-head {
-  left: 127px;
-  top: 325px;
-  width: 26px;
-  height: 28px;
-  font-size: 24px;
-  text-align: left;
-  color: #FFFFFF;
-}
-
-/* Pure native turn-left arrow */
-.arr-l-stem {
-  left: 135px;
-  top: 336px;
-  width: 7px;
-  height: 34px;
-  border-radius: 3px;
-  background-color: #FFFFFF;
-}
-
-.arr-l-arm {
-  left: 118px;
-  top: 336px;
-  width: 24px;
-  height: 7px;
-  border-radius: 3px;
-  background-color: #FFFFFF;
-}
-
-.arr-l-head {
-  left: 100px;
-  top: 325px;
-  width: 26px;
-  height: 28px;
-  font-size: 24px;
-  text-align: left;
-  color: #FFFFFF;
-}
-
-/* Pure native go-straight arrow */
-.arr-s-stem {
-  left: 122px;
-  top: 338px;
-  width: 7px;
-  height: 32px;
-  border-radius: 3px;
-  background-color: #FFFFFF;
-}
-
-.arr-s-head {
-  left: 112px;
-  top: 322px;
-  width: 28px;
-  height: 28px;
-  font-size: 24px;
-  text-align: center;
-  color: #FFFFFF;
-}
-
-.arr-other-icon {
-  left: 102px;
-  top: 326px;
-  width: 48px;
-  height: 44px;
-  font-size: 36px;
-  text-align: center;
-  color: #FFFFFF;
-}
-
 .ctrl-panel {
   left: 344px;
-  top: 66px;
+  top: 76px;
   width: 52px;
-  height: 240px;
+  height: 196px;
   flex-direction: column;
   justify-content: space-between;
   align-items: center;

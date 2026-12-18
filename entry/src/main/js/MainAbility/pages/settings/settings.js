@@ -52,8 +52,8 @@ export default {
     this.vibrateLabel = this.cfg.vibrateAlert ? 'Đang bật' : 'Đang tắt';
     this.pollLabel = (Math.round(this.cfg.pollMs / 100) / 10) + ' giây';
     this.debugLabel = this.cfg.showDebug ? 'Đang hiện' : 'Đang ẩn';
-    this.apiUrlShort = trimUrl(this.cfg.apiUrl);
-    this.roomIdText = this.cfg.roomId || 'fit3-demo';
+    this.apiUrlShort = trimUrl(this.cfg.relayUrl);
+    this.roomIdText = this.cfg.roomId || 'fit3-main';
   },
 
   persist: function () {
@@ -108,6 +108,12 @@ export default {
   onToggleDebug: function () {
     this.cfg.showDebug = !this.cfg.showDebug;
     this.persist();
+  },
+
+  onOpenProbe: function () {
+    router.replace({
+      uri: 'pages/probe/probe'
+    });
   },
 
   onBackToMap: function () {

@@ -10,7 +10,6 @@ import {
   buildDemoFrame
 } from '../../common/demoData';
 import { createLivePoller } from '../../common/liveApi';
-import { renderNavigationMap } from '../../common/mapRenderer';
 
 function truncateText(str, maxLen) {
   if (!str) {
@@ -22,8 +21,39 @@ function truncateText(str, maxLen) {
   return str.substring(0, maxLen - 2) + '..';
 }
 
+// Dirty-checked property setter (prevents redundant ACELite DOM watcher updates)
+function setIfChanged(vm, key, value) {
+  if (vm[key] !== value) {
+    vm[key] = value;
+  }
+}
+
+// Pixel-perfect 1:1 408x536 map vertical pan range: [-56px .. 0px]
+// Zero image scaling on LiteOS CPU; only updates integer Y position in 4px steps.
+function computeMapTop(panRatio) {
+  var ratio = panRatio || 0;
+  if (ratio < 0) {
+    ratio = 0;
+  }
+  if (ratio > 1) {
+    ratio = 1;
+  }
+  var rawTop = -56 + 56 * ratio;
+  var topPx = Math.round(rawTop / 4) * 4;
+  if (topPx < -56) {
+    topPx = -56;
+  }
+  if (topPx > 0) {
+    topPx = 0;
+  }
+  return topPx;
+}
+
 export default {
   data: {
+    mapSrc: 'common/maps/map_right.png',
+    mapTop: -56,
+    arrowSrc: 'common/icons/turn_right.png',
     etaText: '7 phút · 3.4 km · 15:03',
     speedLimitText: '50',
     speedNowText: '47',
@@ -35,33 +65,25 @@ export default {
     showNextLimit: true,
     turnDistText: '150 m',
     turnInstruction: 'Rẽ phải vào Phố Tràng Tiền',
-    isTurnRight: true,
-    isTurnLeft: false,
-    isTurnStraight: false,
-    isTurnOther: false,
-    otherArrowGlyph: '↑',
     showControls: false,
     playLabel: 'II',
-    headingLabel: 'A',
     showDebugBar: false,
-    debugText: 'DEMO'
+    debugText: 'UP 0s · OK'
   },
 
   onInit: function () {
     this.cfg = getDefaultConfig();
     this.demoState = createDemoState(0);
     this.currentFrame = buildDemoFrame(this.demoState);
-    this.mapCtx = null;
-    this.frameCount = 0;
+    this.uptimeSec = 0;
     this.demoTickTimer = null;
-    this.initDrawTimer = null;
     this.brightTimer = null;
     this.ctrlHideTimer = null;
     this.livePoller = null;
     this.lastAlertMs = 0;
     this.isActive = false;
 
-    this.applyFrameToText(this.currentFrame);
+    this.applyFrame(this.currentFrame);
   },
 
   onShow: function () {
@@ -72,8 +94,7 @@ export default {
         return;
       }
       self.cfg = loaded;
-      self.headingLabel = self.cfg.headingUp ? 'A' : 'N';
-      self.showDebugBar = self.cfg.showDebug || self.cfg.mode === 'live';
+      setIfChanged(self, 'showDebugBar', self.cfg.showDebug || self.cfg.mode === 'live');
 
       if (!self.demoState || self.demoState.routeIndex !== self.cfg.routeIndex) {
         self.demoState = createDemoState(self.cfg.routeIndex);
@@ -81,6 +102,9 @@ export default {
 
       self.startActiveMode();
 
+      if (self.brightTimer !== null) {
+        clearTimeout(self.brightTimer);
+      }
       self.brightTimer = setTimeout(function () {
         self.brightTimer = null;
         if (self.isActive) {
@@ -119,10 +143,6 @@ export default {
       clearTimeout(this.demoTickTimer);
       this.demoTickTimer = null;
     }
-    if (this.initDrawTimer !== null) {
-      clearTimeout(this.initDrawTimer);
-      this.initDrawTimer = null;
-    }
     if (this.brightTimer !== null) {
       clearTimeout(this.brightTimer);
       this.brightTimer = null;
@@ -137,21 +157,6 @@ export default {
     }
   },
 
-  getMapContext: function () {
-    if (this.mapCtx) {
-      return this.mapCtx;
-    }
-    try {
-      var el = this.$refs.mapCanvas;
-      if (el && el.getContext) {
-        this.mapCtx = el.getContext('2d');
-      }
-    } catch (e) {
-      this.mapCtx = null;
-    }
-    return this.mapCtx;
-  },
-
   scheduleNextDemoTick: function () {
     var self = this;
     if (this.demoTickTimer !== null) {
@@ -161,18 +166,20 @@ export default {
     if (!this.isActive || this.cfg.mode !== 'demo') {
       return;
     }
-    // Sequential setTimeout prevents overlapping draw frames on LiteOS
     this.demoTickTimer = setTimeout(function () {
       self.demoTickTimer = null;
       if (!self.isActive || self.cfg.mode !== 'demo') {
         return;
       }
+      self.uptimeSec = self.uptimeSec + 1;
       if (!self.demoState.paused) {
         advanceDemoState(self.demoState, 1.0);
         self.currentFrame = buildDemoFrame(self.demoState);
-        self.applyFrameToText(self.currentFrame);
+        self.applyFrame(self.currentFrame);
         self.checkSpeedAlert(self.currentFrame);
-        self.drawCurrentFrame();
+      }
+      if (self.cfg.showDebug) {
+        setIfChanged(self, 'debugText', 'UP ' + self.uptimeSec + 's · IMG · Z' + (self.cfg.zoomLevel + 1));
       }
       self.scheduleNextDemoTick();
     }, 1000);
@@ -183,98 +190,73 @@ export default {
     this.stopAllTimers();
 
     if (this.cfg.mode === 'live') {
-      this.playLabel = 'R';
-      this.showDebugBar = true;
-      this.debugText = 'LIVE: đang kết nối...';
-      this.initDrawTimer = setTimeout(function () {
-        self.initDrawTimer = null;
-        if (self.isActive) {
-          self.drawCurrentFrame();
-        }
-      }, 150);
+      setIfChanged(this, 'playLabel', 'R');
+      setIfChanged(this, 'showDebugBar', true);
+      setIfChanged(this, 'debugText', 'LIVE: đang kết nối...');
 
       this.livePoller = createLivePoller({
-        apiUrl: this.cfg.apiUrl,
+        relayUrl: this.cfg.relayUrl,
         roomId: this.cfg.roomId,
+        relayToken: this.cfg.relayToken,
         pollMs: this.cfg.pollMs,
         onFrame: function (frame) {
           if (!self.isActive) {
             return;
           }
           self.currentFrame = frame;
-          self.applyFrameToText(frame);
+          self.applyFrame(frame);
           self.checkSpeedAlert(frame);
-          self.drawCurrentFrame();
         },
         onStatus: function (msg, code, bytesLen) {
           if (!self.isActive) {
             return;
           }
           var extra = bytesLen > 0 ? (' ' + bytesLen + 'B') : '';
-          self.debugText = msg + extra;
-          self.showDebugBar = self.cfg.showDebug || code !== 200;
+          setIfChanged(self, 'debugText', msg + extra);
+          setIfChanged(self, 'showDebugBar', self.cfg.showDebug || code !== 200);
         }
       });
       this.livePoller.start();
       return;
     }
 
-    // Demo navigation mode
-    this.playLabel = this.demoState.paused ? '>' : 'II';
+    // Demo mode (zero canvas, native UIImage pan)
+    setIfChanged(this, 'playLabel', this.demoState.paused ? '>' : 'II');
     this.currentFrame = buildDemoFrame(this.demoState);
-    this.applyFrameToText(this.currentFrame);
-
-    this.initDrawTimer = setTimeout(function () {
-      self.initDrawTimer = null;
-      if (!self.isActive) {
-        return;
-      }
-      self.drawCurrentFrame();
-      self.scheduleNextDemoTick();
-    }, 150);
-  },
-
-  applyTurnArrowState: function (turnType) {
-    var t = turnType || 'straight';
-    this.isTurnRight = (t === 'right' || t === 'slight_right');
-    this.isTurnLeft = (t === 'left' || t === 'slight_left');
-    this.isTurnStraight = (t === 'straight');
-    this.isTurnOther = (!this.isTurnRight && !this.isTurnLeft && !this.isTurnStraight);
-    if (t === 'uturn') {
-      this.otherArrowGlyph = '↺';
-    } else if (t === 'roundabout') {
-      this.otherArrowGlyph = '↻';
-    } else if (t === 'arrive') {
-      this.otherArrowGlyph = '◉';
-    } else {
-      this.otherArrowGlyph = '↑';
+    this.applyFrame(this.currentFrame);
+    if (this.cfg.showDebug) {
+      setIfChanged(this, 'debugText', 'UP ' + this.uptimeSec + 's · IMG · Z' + (this.cfg.zoomLevel + 1));
     }
+    this.scheduleNextDemoTick();
   },
 
-  applyFrameToText: function (frame) {
+  applyFrame: function (frame) {
     if (!frame) {
       return;
     }
-    this.etaText = frame.etaText || '-- phút · -- km';
+    setIfChanged(this, 'mapSrc', frame.mapSrc || 'common/maps/map_right.png');
+    setIfChanged(this, 'mapTop', computeMapTop(frame.panRatio));
+    setIfChanged(this, 'arrowSrc', frame.arrowSrc || 'common/icons/turn_right.png');
+    setIfChanged(this, 'etaText', frame.etaText || '-- phút · -- km');
+
     var spd = typeof frame.speedNow === 'number' ? frame.speedNow : 0;
     var lim = typeof frame.speedLimit === 'number' ? frame.speedLimit : 0;
-    this.speedNowText = '' + spd;
+    setIfChanged(this, 'speedNowText', '' + spd);
 
     var hasLimit = lim > 0;
     var isOver = hasLimit && spd > lim;
-    this.showSpeedLimit = hasLimit;
-    this.showSpeedNormal = !isOver;
-    this.showSpeedOver = isOver;
-    this.speedLimitText = hasLimit ? ('' + lim) : '';
+    setIfChanged(this, 'showSpeedLimit', hasLimit);
+    setIfChanged(this, 'showSpeedNormal', !isOver);
+    setIfChanged(this, 'showSpeedOver', isOver);
+    setIfChanged(this, 'speedLimitText', hasLimit ? ('' + lim) : '');
 
     var hasNext = typeof frame.nextSpeedLimit === 'number' && frame.nextSpeedLimit > 0;
-    this.showNextLimit = hasNext;
-    this.nextLimitText = hasNext ? ('' + frame.nextSpeedLimit) : '';
-    this.nextLimitDistText = hasNext ? (frame.nextLimitDistText || '') : '';
+    setIfChanged(this, 'showNextLimit', hasNext);
+    setIfChanged(this, 'nextLimitText', hasNext ? ('' + frame.nextSpeedLimit) : '');
+    setIfChanged(this, 'nextLimitDistText', hasNext ? (frame.nextLimitDistText || '') : '');
 
-    this.turnDistText = frame.turnDistText || '-- m';
-    this.turnInstruction = truncateText(frame.turnInstruction || '', 30);
-    this.applyTurnArrowState(frame.turnType);
+    setIfChanged(this, 'turnDistText', frame.turnDistText || '-- m');
+    setIfChanged(this, 'turnInstruction', truncateText(frame.turnInstruction || '', 30));
   },
 
   checkSpeedAlert: function (frame) {
@@ -298,44 +280,21 @@ export default {
     }
   },
 
-  drawCurrentFrame: function () {
-    if (!this.currentFrame) {
-      return;
-    }
-    var ctx = this.getMapContext();
-    if (!ctx) {
-      return;
-    }
-    try {
-      var mode = renderNavigationMap(ctx, this.currentFrame, {
-        headingUp: this.cfg.headingUp,
-        zoomLevel: this.cfg.zoomLevel
-      });
-      this.frameCount = this.frameCount + 1;
-      if (this.cfg.mode === 'demo') {
-        this.debugText = 'F' + this.frameCount + ' · ' + mode + ' · Z' + (this.cfg.zoomLevel + 1);
-      }
-    } catch (e) {
-      this.showDebugBar = true;
-      this.debugText = 'ERR: ' + String(e);
-    }
-  },
-
   revealControlsTemporarily: function () {
     var self = this;
-    this.showControls = true;
+    setIfChanged(this, 'showControls', true);
     if (this.ctrlHideTimer !== null) {
       clearTimeout(this.ctrlHideTimer);
     }
     this.ctrlHideTimer = setTimeout(function () {
       self.ctrlHideTimer = null;
-      self.showControls = false;
+      setIfChanged(self, 'showControls', false);
     }, 6000);
   },
 
   onTapMap: function () {
     if (this.showControls) {
-      this.showControls = false;
+      setIfChanged(this, 'showControls', false);
       if (this.ctrlHideTimer !== null) {
         clearTimeout(this.ctrlHideTimer);
         this.ctrlHideTimer = null;
@@ -349,8 +308,7 @@ export default {
     if (this.cfg.mode === 'demo') {
       jumpToNextManeuver(this.demoState);
       this.currentFrame = buildDemoFrame(this.demoState);
-      this.applyFrameToText(this.currentFrame);
-      this.drawCurrentFrame();
+      this.applyFrame(this.currentFrame);
     } else if (this.livePoller) {
       this.livePoller.triggerNow();
     }
@@ -360,7 +318,7 @@ export default {
     if (this.cfg.zoomLevel < 2) {
       this.cfg.zoomLevel = this.cfg.zoomLevel + 1;
       saveConfig(this.cfg);
-      this.drawCurrentFrame();
+      this.applyFrame(this.currentFrame);
     }
     this.revealControlsTemporarily();
   },
@@ -369,7 +327,7 @@ export default {
     if (this.cfg.zoomLevel > 0) {
       this.cfg.zoomLevel = this.cfg.zoomLevel - 1;
       saveConfig(this.cfg);
-      this.drawCurrentFrame();
+      this.applyFrame(this.currentFrame);
     }
     this.revealControlsTemporarily();
   },
@@ -377,21 +335,12 @@ export default {
   onTogglePlay: function () {
     if (this.cfg.mode === 'demo') {
       this.demoState.paused = !this.demoState.paused;
-      this.playLabel = this.demoState.paused ? '>' : 'II';
+      setIfChanged(this, 'playLabel', this.demoState.paused ? '>' : 'II');
       this.currentFrame = buildDemoFrame(this.demoState);
-      this.applyFrameToText(this.currentFrame);
-      this.drawCurrentFrame();
+      this.applyFrame(this.currentFrame);
     } else if (this.livePoller) {
       this.livePoller.triggerNow();
     }
-    this.revealControlsTemporarily();
-  },
-
-  onToggleHeading: function () {
-    this.cfg.headingUp = !this.cfg.headingUp;
-    this.headingLabel = this.cfg.headingUp ? 'A' : 'N';
-    saveConfig(this.cfg);
-    this.drawCurrentFrame();
     this.revealControlsTemporarily();
   },
 

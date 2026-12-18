@@ -1,0 +1,17 @@
+name = "fit3-map-relay"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+
+[durable_objects]
+bindings = [
+  { name = "NAV_ROOMS", class_name = "NavRoomDO" }
+]
+
+# Uses SQLite-backed Durable Objects (supported on Cloudflare Workers Free Plan!)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NavRoomDO"]
+
+[vars]
+# Optional fallback token for quick Phase 0 testing; override with `npx wrangler secret put RELAY_TOKEN`
+ALLOW_OPEN_TEST_ENDPOINTS = "true"

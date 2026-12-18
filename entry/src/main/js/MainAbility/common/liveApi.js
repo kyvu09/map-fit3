@@ -1,12 +1,15 @@
 import fetch from '@system.fetch';
+import file from '@system.file';
+import { getArrowIconForTurn, getDefaultMapForTurn } from './demoData';
+import { decodeF3M1Base64ToBinFile, writeRawBase64File } from './rleDecoder';
 
-// Live HTTPS Navigation Client for Huawei Watch Fit 3
+// Live HTTPS Navigation Client for Huawei Watch Fit 3 (LiteOS)
 // Strictly enforces Fit 3 rules:
-// 1. HTTPS only
-// 2. Single socket at a time (no concurrent fetch -> prevents error -9)
-// 3. Never relies on complete() callback (schedules next poll in success()/fail())
-// 4. Compact JSON payload (< 3 KB) projected to local meters or screen coords
-// 5. ES5 only, zero RegExp
+// 1. HTTPS only + responseType: 'text' (JSON & Base64)
+// 2. Single socket at a time (sequential polling -> never hits error -9)
+// 3. Never uses complete() callback (schedules next step directly in success()/fail())
+// 4. Streams F3M1 RLE Base64 -> LiteOS native .png.bin (or raw .png) into rotating 2-file storage
+// 5. Pure ES5, zero RegExp
 
 function isHttpsUrl(url) {
   if (!url || typeof url !== 'string') {
@@ -15,65 +18,43 @@ function isHttpsUrl(url) {
   return url.indexOf('https://') === 0;
 }
 
-function buildRequestUrl(baseUrl, roomId, seq) {
-  var sep = baseUrl.indexOf('?') >= 0 ? '&' : '?';
-  return baseUrl + sep + 'room=' + encodeURIComponent(roomId) + '&seq=' + seq;
+function stripTrailingSlash(url) {
+  var u = url || '';
+  while (u.length > 0 && u.charAt(u.length - 1) === '/') {
+    u = u.substring(0, u.length - 1);
+  }
+  return u;
 }
 
-// Expected compact JSON format from Cloudflare Worker / Companion Server (< 2.5 KB):
-// {
-//   "eta": "7 phút · 3.4 km · 15:03",
-//   "spd": 47,
-//   "lim": 50,
-//   "nlim": 40,
-//   "ndist": "250 m",
-//   "turn": "right",               // straight|left|right|slight_left|slight_right|uturn|roundabout|arrive
-//   "tdist": "150 m",
-//   "instr": "Rẽ phải vào Phố Tràng Tiền",
-//   "hdg": 0,                      // heading degrees (0=North, 90=East)
-//   "x": 0, "y": 0,                // current position in local meters
-//   "pr": [[0,-40],[0,0]],         // passed route polyline [[x,y],...]
-//   "ar": [[0,0],[0,150],[180,150]], // active route polyline [[x,y],...]
-//   "rd": [                        // nearby roads: [tier, [[x,y],...]]
-//     [2, [[0,-200],[0,300]]],
-//     [1, [[-120,260],[240,180]]]
-//   ],
-//   "lb": [                        // optional street labels: ["Trang Tien", x, y]
-//     ["Dong Khoi", -100, -15]
-//   ]
-// }
+function buildNavUrl(baseUrl, roomId, token, seq) {
+  var u = stripTrailingSlash(baseUrl) + '/nav?room=' + encodeURIComponent(roomId) + '&seq=' + seq;
+  if (token && token.length > 0) {
+    u = u + '&key=' + encodeURIComponent(token);
+  }
+  return u;
+}
+
+function buildMapUrl(baseUrl, roomId, token, imgId) {
+  var u = stripTrailingSlash(baseUrl) + '/map?room=' + encodeURIComponent(roomId) + '&id=' + encodeURIComponent(imgId);
+  if (token && token.length > 0) {
+    u = u + '&key=' + encodeURIComponent(token);
+  }
+  return u;
+}
+
 function parseLivePayload(rawText) {
   var obj = JSON.parse(rawText);
   if (!obj || typeof obj !== 'object') {
     return null;
   }
-  var roads = [];
-  var i;
-  if (obj.rd && obj.rd.length) {
-    for (i = 0; i < obj.rd.length; i++) {
-      var r = obj.rd[i];
-      if (r && r.length >= 2) {
-        roads.push({
-          tier: r[0],
-          pts: r[1]
-        });
-      }
-    }
+  var turnType = obj.turn ? '' + obj.turn : 'straight';
+  var pan = typeof obj.pan === 'number' ? obj.pan : 0;
+  if (pan < 0) {
+    pan = 0;
   }
-  var labels = [];
-  if (obj.lb && obj.lb.length) {
-    for (i = 0; i < obj.lb.length; i++) {
-      var lb = obj.lb[i];
-      if (lb && lb.length >= 3) {
-        labels.push({
-          text: '' + lb[0],
-          x: lb[1],
-          y: lb[2]
-        });
-      }
-    }
+  if (pan > 1) {
+    pan = 1;
   }
-
   return {
     source: 'live',
     etaText: obj.eta ? '' + obj.eta : '-- phút · -- km',
@@ -81,17 +62,15 @@ function parseLivePayload(rawText) {
     speedLimit: typeof obj.lim === 'number' ? Math.round(obj.lim) : 0,
     nextSpeedLimit: typeof obj.nlim === 'number' ? Math.round(obj.nlim) : 0,
     nextLimitDistText: obj.ndist ? '' + obj.ndist : '',
-    turnType: obj.turn ? '' + obj.turn : 'straight',
+    turnType: turnType,
+    arrowSrc: getArrowIconForTurn(turnType),
     turnDistText: obj.tdist ? '' + obj.tdist : '-- m',
     turnInstruction: obj.instr ? '' + obj.instr : 'Đang chờ chỉ dẫn...',
-    posX: typeof obj.x === 'number' ? obj.x : 0,
-    posY: typeof obj.y === 'number' ? obj.y : 0,
-    headingDeg: typeof obj.hdg === 'number' ? obj.hdg : 0,
-    areas: [],
-    roads: roads,
-    labels: labels,
-    passedRoute: obj.pr && obj.pr.length ? obj.pr : [],
-    activeRoute: obj.ar && obj.ar.length ? obj.ar : []
+    mapSrc: getDefaultMapForTurn(turnType),
+    panRatio: pan,
+    imgId: obj.imgId ? '' + obj.imgId : '',
+    imgFmt: obj.imgFmt ? '' + obj.imgFmt : 'rle',
+    ageMs: typeof obj.ageMs === 'number' ? obj.ageMs : 0
   };
 }
 
@@ -100,11 +79,16 @@ export function createLivePoller(options) {
   var inFlight = false;
   var timerId = null;
   var seq = 0;
+  var mapSlot = 0;
+  var lastImgId = '';
+  var activeImgUri = '';
+  var savedFiles = [];
 
   var cfg = {
-    apiUrl: options.apiUrl || '',
-    roomId: options.roomId || 'fit3-demo',
-    pollMs: options.pollMs || 1200,
+    relayUrl: options.relayUrl || '',
+    roomId: options.roomId || 'fit3-main',
+    relayToken: options.relayToken || '',
+    pollMs: options.pollMs || 1400,
     onFrame: options.onFrame,
     onStatus: options.onStatus
   };
@@ -116,14 +100,26 @@ export function createLivePoller(options) {
     }
   }
 
+  function deleteOldFile(uri) {
+    try {
+      file.delete({
+        uri: uri,
+        success: function () {},
+        fail: function () {}
+      });
+    } catch (e) {
+      // Ignore safely
+    }
+  }
+
   function scheduleNext(delayMs) {
     clearScheduled();
     if (!active) {
       return;
     }
     var safeDelay = delayMs;
-    if (safeDelay < 700) {
-      safeDelay = 700;
+    if (safeDelay < 750) {
+      safeDelay = 750;
     }
     timerId = setTimeout(function () {
       timerId = null;
@@ -131,11 +127,94 @@ export function createLivePoller(options) {
     }, safeDelay);
   }
 
+  function downloadLiveMap(frame) {
+    if (!active || !isHttpsUrl(cfg.relayUrl) || !frame.imgId) {
+      scheduleNext(cfg.pollMs);
+      return;
+    }
+    // Wait 700ms after /nav before opening next socket on Fit 3
+    clearScheduled();
+    timerId = setTimeout(function () {
+      timerId = null;
+      if (!active || inFlight) {
+        return;
+      }
+      inFlight = true;
+      var mapUrl = buildMapUrl(cfg.relayUrl, cfg.roomId, cfg.relayToken, frame.imgId);
+      try {
+        fetch.fetch({
+          url: mapUrl,
+          method: 'GET',
+          responseType: 'text',
+          success: function (res) {
+            inFlight = false;
+            if (!active) {
+              return;
+            }
+            var b64 = (res && typeof res.data === 'string') ? res.data : '';
+            if (b64.length < 24) {
+              scheduleNext(cfg.pollMs);
+              return;
+            }
+            mapSlot = mapSlot + 1;
+            var isPng = frame.imgFmt === 'png';
+            var targetUri = 'internal://app/lm_' + mapSlot + (isPng ? '.png' : '.png.bin');
+
+            var onDecoded = function (uri) {
+              if (!active) {
+                deleteOldFile(uri);
+                return;
+              }
+              lastImgId = frame.imgId;
+              activeImgUri = uri;
+              savedFiles.push(uri);
+              while (savedFiles.length > 2) {
+                deleteOldFile(savedFiles.shift());
+              }
+              frame.mapSrc = activeImgUri;
+              if (cfg.onFrame) {
+                cfg.onFrame(frame);
+              }
+              if (cfg.onStatus) {
+                cfg.onStatus('MAP OK ' + frame.imgId, 200, b64.length);
+              }
+              scheduleNext(cfg.pollMs);
+            };
+
+            var onDecodeErr = function (errTag) {
+              deleteOldFile(targetUri);
+              if (cfg.onStatus) {
+                cfg.onStatus('MAP ERR ' + errTag, 200, b64.length);
+              }
+              scheduleNext(cfg.pollMs);
+            };
+
+            if (isPng) {
+              writeRawBase64File(b64, targetUri, onDecoded, onDecodeErr);
+            } else {
+              decodeF3M1Base64ToBinFile(b64, targetUri, onDecoded, onDecodeErr);
+            }
+          },
+          fail: function (data, code) {
+            inFlight = false;
+            if (cfg.onStatus) {
+              cfg.onStatus('MAP NET ' + code, code, 0);
+            }
+            scheduleNext(1500);
+          }
+        });
+      } catch (ex) {
+        inFlight = false;
+        scheduleNext(1500);
+      }
+    }, 700);
+  }
+
   function doPoll() {
     if (!active || inFlight) {
       return;
     }
-    if (!isHttpsUrl(cfg.apiUrl)) {
+    if (!isHttpsUrl(cfg.relayUrl)) {
       if (cfg.onStatus) {
         cfg.onStatus('ERR: URL phải là https://', 0, 0);
       }
@@ -144,7 +223,7 @@ export function createLivePoller(options) {
 
     inFlight = true;
     seq = seq + 1;
-    var reqUrl = buildRequestUrl(cfg.apiUrl, cfg.roomId, seq);
+    var reqUrl = buildNavUrl(cfg.relayUrl, cfg.roomId, cfg.relayToken, seq);
 
     try {
       fetch.fetch({
@@ -170,11 +249,18 @@ export function createLivePoller(options) {
           try {
             var frame = parseLivePayload(text);
             if (frame) {
+              if (activeImgUri && frame.imgId && frame.imgId === lastImgId) {
+                frame.mapSrc = activeImgUri;
+              }
               if (cfg.onFrame) {
                 cfg.onFrame(frame);
               }
               if (cfg.onStatus) {
                 cfg.onStatus('LIVE OK #' + seq, 200, bytesLen);
+              }
+              if (frame.imgId && frame.imgId !== lastImgId) {
+                downloadLiveMap(frame);
+                return;
               }
             } else if (cfg.onStatus) {
               cfg.onStatus('JSON rỗng', 200, bytesLen);
@@ -195,7 +281,6 @@ export function createLivePoller(options) {
           if (cfg.onStatus) {
             cfg.onStatus('Mạng lỗi ' + errCode, errCode, 0);
           }
-          // Backoff slightly on network error (min 1500ms)
           scheduleNext(1500);
         }
       });
@@ -223,6 +308,11 @@ export function createLivePoller(options) {
       active = false;
       inFlight = false;
       clearScheduled();
+      while (savedFiles.length > 0) {
+        deleteOldFile(savedFiles.shift());
+      }
+      activeImgUri = '';
+      lastImgId = '';
     },
     triggerNow: function () {
       if (!active || inFlight) {

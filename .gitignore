@@ -20,8 +20,10 @@ signing/
 *.apk
 *.apk.idsig
 
-# Cache DevEco Studio / Hvigor / IDE
+# Cache DevEco Studio / Hvigor / IDE / Worker / Android
 /node_modules
+**/node_modules
+**/.wrangler
 /oh_modules
 /local.properties
 local.properties
@@ -32,3 +34,5 @@ local.properties
 **/.preview
 **/.test
 *.iml
+
+LIVE_API_SPEC.md

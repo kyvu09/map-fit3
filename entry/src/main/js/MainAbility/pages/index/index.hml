@@ -1,15 +1,15 @@
 <stack class="root">
-  <!-- Layer 1: Single ultra-lightweight vector map canvas -->
-  <canvas ref="mapCanvas" class="map-canvas" onclick="onTapMap"></canvas>
+  <!-- Layer 1: Native 1:1 408x536 UIImage dark map (ZERO <canvas>, zero scaling overhead!) -->
+  <image class="map-img" src="{{ mapSrc }}" style="top: {{ mapTop }}px;" onclick="onTapMap"></image>
 
   <!-- Layer 2: Fixed native blue location dot at (204, 266) -->
-  <div class="loc-halo">
+  <div class="loc-halo" onclick="onTapMap">
     <div class="loc-ring">
       <div class="loc-core"></div>
     </div>
   </div>
 
-  <!-- Layer 3: Top ETA pill bar (native HML/CSS) -->
+  <!-- Layer 3: Top ETA pill bar (tap to open settings) -->
   <div class="top-bar" onclick="onOpenSettings">
     <text class="eta-text">{{ etaText }}</text>
   </div>
@@ -33,31 +33,14 @@
     <text class="limit-next-dist">{{ nextLimitDistText }}</text>
   </div>
 
-  <!-- Layer 5: Bottom turn-by-turn card (native HML/CSS - zero nested stack) -->
+  <!-- Layer 5: Bottom turn-by-turn card with crisp anti-aliased PNG arrow icon -->
   <div class="turn-card" onclick="onTapTurnCard">
-    <div class="turn-top-spacer">
+    <div class="turn-top-row">
+      <image class="arrow-icon" src="{{ arrowSrc }}"></image>
       <text class="turn-dist-text">{{ turnDistText }}</text>
     </div>
     <text class="turn-instr-text">{{ turnInstruction }}</text>
   </div>
-
-  <!-- Layer 5b: Pure native geometric turn arrows positioned directly on root stack -->
-  <!-- Turn RIGHT arrow -->
-  <div class="arr-r-stem" if="{{ isTurnRight }}"></div>
-  <div class="arr-r-arm" if="{{ isTurnRight }}"></div>
-  <text class="arr-r-head" if="{{ isTurnRight }}">▶</text>
-
-  <!-- Turn LEFT arrow -->
-  <div class="arr-l-stem" if="{{ isTurnLeft }}"></div>
-  <div class="arr-l-arm" if="{{ isTurnLeft }}"></div>
-  <text class="arr-l-head" if="{{ isTurnLeft }}">◀</text>
-
-  <!-- Go STRAIGHT arrow -->
-  <div class="arr-s-stem" if="{{ isTurnStraight }}"></div>
-  <text class="arr-s-head" if="{{ isTurnStraight }}">▲</text>
-
-  <!-- U-TURN / ROUNDABOUT / ARRIVE fallback icon -->
-  <text class="arr-other-icon" if="{{ isTurnOther }}">{{ otherArrowGlyph }}</text>
 
   <!-- Layer 6: Floating quick controls (hidden by default; tap map to reveal) -->
   <div class="ctrl-panel" if="{{ showControls }}">
@@ -70,15 +53,12 @@
     <div class="ctrl-btn" onclick="onTogglePlay">
       <text class="ctrl-txt">{{ playLabel }}</text>
     </div>
-    <div class="ctrl-btn" onclick="onToggleHeading">
-      <text class="ctrl-txt">{{ headingLabel }}</text>
-    </div>
     <div class="ctrl-btn-accent" onclick="onOpenSettings">
       <text class="ctrl-txt">M</text>
     </div>
   </div>
 
-  <!-- Layer 7: Compact diagnostics bar (Live errors or Debug mode) -->
+  <!-- Layer 7: Compact diagnostics bar (shown when Debug enabled or Live error) -->
   <div class="debug-bar" if="{{ showDebugBar }}">
     <text class="debug-text">{{ debugText }}</text>
   </div>
