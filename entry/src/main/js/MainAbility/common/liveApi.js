@@ -26,8 +26,11 @@ function stripTrailingSlash(url) {
   return u;
 }
 
-function buildNavUrl(baseUrl, roomId, token, seq) {
+function buildNavUrl(baseUrl, roomId, token, seq, lastImgId) {
   var u = stripTrailingSlash(baseUrl) + '/nav?room=' + encodeURIComponent(roomId) + '&seq=' + seq;
+  if (lastImgId && lastImgId.length > 0) {
+    u = u + '&lastImg=' + encodeURIComponent(lastImgId);
+  }
   if (token && token.length > 0) {
     u = u + '&key=' + encodeURIComponent(token);
   }
@@ -69,7 +72,8 @@ function parseLivePayload(rawText) {
     mapSrc: getDefaultMapForTurn(turnType),
     panRatio: pan,
     imgId: obj.imgId ? '' + obj.imgId : '',
-    imgFmt: obj.imgFmt ? '' + obj.imgFmt : 'rle',
+    imgFmt: obj.imgFmt ? '' + obj.imgFmt : 'png',
+    imgB64: obj.imgB64 ? '' + obj.imgB64 : '',
     ageMs: typeof obj.ageMs === 'number' ? obj.ageMs : 0
   };
 }
@@ -223,7 +227,7 @@ export function createLivePoller(options) {
 
     inFlight = true;
     seq = seq + 1;
-    var reqUrl = buildNavUrl(cfg.relayUrl, cfg.roomId, cfg.relayToken, seq);
+    var reqUrl = buildNavUrl(cfg.relayUrl, cfg.roomId, cfg.relayToken, seq, lastImgId);
 
     try {
       fetch.fetch({
@@ -252,13 +256,47 @@ export function createLivePoller(options) {
               if (activeImgUri && frame.imgId && frame.imgId === lastImgId) {
                 frame.mapSrc = activeImgUri;
               }
+              if (frame.imgId && frame.imgB64 && frame.imgB64.length > 24 && frame.imgId !== lastImgId) {
+                // Fast path: inline PNG delivered in the same /nav response (saves 5s fetch!)
+                mapSlot = mapSlot + 1;
+                var inlineUri = 'internal://app/lm_' + mapSlot + '.png';
+                writeRawBase64File(
+                  frame.imgB64,
+                  inlineUri,
+                  function (uri) {
+                    if (!active) {
+                      deleteOldFile(uri);
+                      return;
+                    }
+                    lastImgId = frame.imgId;
+                    activeImgUri = uri;
+                    savedFiles.push(uri);
+                    while (savedFiles.length > 2) {
+                      deleteOldFile(savedFiles.shift());
+                    }
+                    frame.mapSrc = activeImgUri;
+                    if (cfg.onFrame) {
+                      cfg.onFrame(frame);
+                    }
+                    if (cfg.onStatus) {
+                      cfg.onStatus('LIVE+PNG #' + seq, 200, bytesLen);
+                    }
+                    scheduleNext(cfg.pollMs);
+                  },
+                  function () {
+                    deleteOldFile(inlineUri);
+                    scheduleNext(cfg.pollMs);
+                  }
+                );
+                return;
+              }
               if (cfg.onFrame) {
                 cfg.onFrame(frame);
               }
               if (cfg.onStatus) {
                 cfg.onStatus('LIVE OK #' + seq, 200, bytesLen);
               }
-              if (frame.imgId && frame.imgId !== lastImgId) {
+              if (frame.imgId && frame.imgId !== lastImgId && frame.imgFmt === 'png') {
                 downloadLiveMap(frame);
                 return;
               }

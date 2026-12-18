@@ -1,6 +1,11 @@
 import storage from '@system.storage';
 
-var CONFIG_KEY = 'fit3_map_cfg_v2';
+// Compact key & value (< 24 bytes!) strictly under LiteOS @system.storage 128-byte value cap.
+// Format: "<L|D>|<routeIdx>|<zoom>|<keepScr:1|0>|<vib:1|0>|<dbg:1|0>|<pollMs>"
+var CONFIG_KEY = 'fit3_cfg3';
+
+// In-memory cache shared across pages within the same app process (zero race condition)
+var MEM_CFG = null;
 
 export function getDefaultConfig() {
   return {
@@ -10,84 +15,101 @@ export function getDefaultConfig() {
     keepScreenOn: true,
     vibrateAlert: true,
     showDebug: false,
-    // Deployed Cloudflare Worker Relay URL (no trailing slash)
     relayUrl: 'https://fit3-map-relay.fit3-map-relay.workers.dev',
     roomId: 'fit3-main',
     relayToken: '',
-    pollMs: 1400
+    pollMs: 1200
   };
 }
 
-function mergeConfig(raw) {
+function cloneCfg(c) {
+  return {
+    mode: c.mode === 'live' ? 'live' : 'demo',
+    routeIndex: c.routeIndex === 1 ? 1 : 0,
+    zoomLevel: (c.zoomLevel === 0 || c.zoomLevel === 2) ? c.zoomLevel : 1,
+    keepScreenOn: c.keepScreenOn ? true : false,
+    vibrateAlert: c.vibrateAlert ? true : false,
+    showDebug: c.showDebug ? true : false,
+    relayUrl: c.relayUrl || 'https://fit3-map-relay.fit3-map-relay.workers.dev',
+    roomId: c.roomId || 'fit3-main',
+    relayToken: c.relayToken || '',
+    pollMs: (typeof c.pollMs === 'number' && c.pollMs >= 800 && c.pollMs <= 5000) ? c.pollMs : 1200
+  };
+}
+
+function encodeCompact(cfg) {
+  var c = cloneCfg(cfg);
+  return [
+    c.mode === 'live' ? 'L' : 'D',
+    c.routeIndex,
+    c.zoomLevel,
+    c.keepScreenOn ? 1 : 0,
+    c.vibrateAlert ? 1 : 0,
+    c.showDebug ? 1 : 0,
+    c.pollMs
+  ].join('|');
+}
+
+function decodeCompact(str) {
   var def = getDefaultConfig();
-  if (!raw || typeof raw !== 'object') {
+  if (!str || typeof str !== 'string') {
     return def;
   }
-  if (raw.mode === 'demo' || raw.mode === 'live') {
-    def.mode = raw.mode;
+  var parts = str.split('|');
+  if (parts.length < 7) {
+    return def;
   }
-  if (typeof raw.routeIndex === 'number' && raw.routeIndex >= 0 && raw.routeIndex <= 1) {
-    def.routeIndex = raw.routeIndex;
+  def.mode = parts[0] === 'L' ? 'live' : 'demo';
+  def.routeIndex = parts[1] === '1' ? 1 : 0;
+  var z = parseInt(parts[2], 10);
+  if (z === 0 || z === 1 || z === 2) {
+    def.zoomLevel = z;
   }
-  if (typeof raw.zoomLevel === 'number' && raw.zoomLevel >= 0 && raw.zoomLevel <= 2) {
-    def.zoomLevel = raw.zoomLevel;
-  }
-  if (typeof raw.keepScreenOn === 'boolean') {
-    def.keepScreenOn = raw.keepScreenOn;
-  }
-  if (typeof raw.vibrateAlert === 'boolean') {
-    def.vibrateAlert = raw.vibrateAlert;
-  }
-  if (typeof raw.showDebug === 'boolean') {
-    def.showDebug = raw.showDebug;
-  }
-  if (typeof raw.relayUrl === 'string' && raw.relayUrl.length > 0) {
-    def.relayUrl = raw.relayUrl;
-  }
-  if (typeof raw.roomId === 'string' && raw.roomId.length > 0) {
-    def.roomId = raw.roomId;
-  }
-  if (typeof raw.relayToken === 'string') {
-    def.relayToken = raw.relayToken;
-  }
-  if (typeof raw.pollMs === 'number' && raw.pollMs >= 900 && raw.pollMs <= 5000) {
-    def.pollMs = raw.pollMs;
+  def.keepScreenOn = parts[3] !== '0';
+  def.vibrateAlert = parts[4] !== '0';
+  def.showDebug = parts[5] === '1';
+  var pm = parseInt(parts[6], 10);
+  if (pm >= 800 && pm <= 5000) {
+    def.pollMs = pm;
   }
   return def;
 }
 
 export function loadConfig(callback) {
+  if (MEM_CFG !== null) {
+    callback(cloneCfg(MEM_CFG));
+    return;
+  }
   try {
     storage.get({
       key: CONFIG_KEY,
       default: '',
       success: function (data) {
-        if (!data) {
-          callback(getDefaultConfig());
-          return;
-        }
-        try {
-          var parsed = JSON.parse(data);
-          callback(mergeConfig(parsed));
-        } catch (e) {
-          callback(getDefaultConfig());
-        }
+        var parsed = decodeCompact(data);
+        MEM_CFG = cloneCfg(parsed);
+        callback(cloneCfg(parsed));
       },
       fail: function () {
-        callback(getDefaultConfig());
+        var def = getDefaultConfig();
+        MEM_CFG = cloneCfg(def);
+        callback(def);
       }
     });
   } catch (e) {
-    callback(getDefaultConfig());
+    var def2 = getDefaultConfig();
+    MEM_CFG = cloneCfg(def2);
+    callback(def2);
   }
 }
 
 export function saveConfig(cfg, callback) {
-  var clean = mergeConfig(cfg);
+  var clean = cloneCfg(cfg);
+  MEM_CFG = cloneCfg(clean);
+  var compactVal = encodeCompact(clean); // ~16 bytes, guaranteed < 128-byte LiteOS limit!
   try {
     storage.set({
       key: CONFIG_KEY,
-      value: JSON.stringify(clean),
+      value: compactVal,
       success: function () {
         if (callback) {
           callback(true);

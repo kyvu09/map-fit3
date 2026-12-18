@@ -174,7 +174,17 @@ export class NavRoomDO extends DurableObject<Env> {
         });
       }
 
-      return jsonResponse({
+      const lastImg = (url.searchParams.get("lastImg") || "").trim();
+      const canInlinePng =
+        this.mapFrame !== null &&
+        now - this.mapFrame.updatedAt <= STALE_MS &&
+        this.mapFrame.fmt === "png" &&
+        this.mapFrame.id.length > 0 &&
+        this.mapFrame.id !== lastImg &&
+        this.mapFrame.b64.length > 0 &&
+        this.mapFrame.b64.length <= 1450;
+
+      const payload: Record<string, unknown> = {
         eta: this.navState.eta,
         spd: this.navState.spd,
         lim: this.navState.lim,
@@ -187,7 +197,12 @@ export class NavRoomDO extends DurableObject<Env> {
         imgId: this.navState.imgId,
         imgFmt: this.navState.imgFmt,
         ageMs: now - this.navState.updatedAt
-      });
+      };
+      if (canInlinePng && this.mapFrame) {
+        payload.imgB64 = this.mapFrame.b64;
+      }
+
+      return jsonResponse(payload);
     }
 
     if (request.method === "GET" && path === "/map") {

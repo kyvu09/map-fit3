@@ -94,6 +94,9 @@ export default {
         return;
       }
       self.cfg = loaded;
+      if (self.mode === 'live' || self.mode === 'demo') {
+        self.cfg.mode = self.mode;
+      }
       setIfChanged(self, 'showDebugBar', self.cfg.showDebug || self.cfg.mode === 'live');
 
       if (!self.demoState || self.demoState.routeIndex !== self.cfg.routeIndex) {

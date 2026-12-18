@@ -30,6 +30,8 @@ local.properties
 /.idea
 /.hvigor
 /.cxx
+**/.gradle
+**/.kotlin
 **/build
 **/.preview
 **/.test

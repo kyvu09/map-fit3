@@ -117,8 +117,14 @@ export default {
   },
 
   onBackToMap: function () {
-    router.replace({
-      uri: 'pages/index/index'
+    var self = this;
+    saveConfig(this.cfg, function () {
+      router.replace({
+        uri: 'pages/index/index',
+        params: {
+          mode: self.cfg.mode
+        }
+      });
     });
   }
 };

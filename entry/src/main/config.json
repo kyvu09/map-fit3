@@ -3,8 +3,8 @@
     "bundleName": "com.kyvu.map",
     "vendor": "kyvu",
     "version": {
-      "code": 1000003,
-      "name": "1.0.3"
+      "code": 1000005,
+      "name": "1.0.5"
     }
   },
   "deviceConfig": {},
